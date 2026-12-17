@@ -1,218 +1,974 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta charset="utf-8">
-<title>孔明棋</title>
-<meta name="claude:search" content="孔明棋（Peg Solitaire）網頁小遊戲。點選棋子跳過相鄰棋子到空格，目標是只剩一顆。支援上一步、下一步、重置、無限提示（會算出可成功的下一步）、失敗偵測，以及多種棋盤與棋子外觀，含寫實木盤加玻璃彈珠。">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<style>
-:root{--bg:#f4efe6;--fg:#2b2622;--card:#ffffffa0;--bd:#0002;--ac:#c2571a}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1815;--fg:#eee6da;--card:#ffffff12;--bd:#fff3;--ac:#ff8a4c}}
-:root[data-theme="dark"]{--bg:#1b1815;--fg:#eee6da;--card:#ffffff12;--bd:#fff3;--ac:#ff8a4c}
-*{box-sizing:border-box}
-html,body{margin:0}
-:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:14px 12px 28px}
-h1{margin:4px 0 2px;font-size:24px;letter-spacing:2px}
-#stat{font-size:15px;opacity:.85;margin-bottom:10px}
-#stat b{color:var(--ac)}
-.ctrl{width:min(92vw,400px);display:flex;flex-direction:column;gap:10px;margin:10px 0 14px}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.ctrl button{padding:13px 10px;font-size:16px;font-weight:600;border-radius:14px;box-shadow:0 2px 0 var(--bd);transition:transform .08s,filter .15s}
-.ctrl button:active:not(:disabled){transform:translateY(2px);box-shadow:none}
-.ctrl button.pri{box-shadow:0 3px 10px #c2571a55}
-.card{width:min(92vw,400px);background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:12px 14px;margin-bottom:12px}
-button,select{font:inherit;font-size:15px;padding:8px 14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);cursor:pointer}
-button:disabled{opacity:.35;cursor:default}
-button.pri{background:var(--ac);color:#fff;border-color:transparent}
-#msg{min-height:44px;text-align:center;font-size:15px;max-width:420px;padding:6px 10px}
-#msg.bad{color:#d33;font-weight:600}#msg.good{color:#1a9a4a;font-weight:600}
-#wrap{--s:min(12.2vw,62px);padding:calc(var(--s)*.35);border-radius:26px;box-shadow:0 10px 30px #0005;position:relative}
-#grid{display:grid;grid-template-columns:repeat(7,var(--s));grid-template-rows:repeat(7,var(--s))}
-.cell{display:flex;align-items:center;justify-content:center;position:relative}
-.hole{width:78%;height:78%;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative}
-.peg{width:88%;height:88%;border-radius:50%;transition:transform .15s}
-.cell.sel .peg{transform:scale(1.12);outline:3px solid #ffd23f;outline-offset:2px}
-.cell.tgt .hole::after{content:"";position:absolute;width:38%;height:38%;border-radius:50%;background:#35d07f;box-shadow:0 0 10px #35d07f;animation:p 1s infinite}
-.cell.hf .peg{animation:hp .9s infinite}
-.cell.ht .hole{box-shadow:0 0 0 3px #ffd23f,0 0 16px #ffd23f}
-.cell.ho .peg{opacity:.55}
-@keyframes p{50%{transform:scale(1.3);opacity:.6}}
-@keyframes hp{50%{transform:scale(1.18);filter:brightness(1.3)}}
+    <meta charset="utf-8">
+    <title>孔明棋</title>
+    <meta name="claude:search" content="孔明棋（Peg Solitaire）網頁小遊戲。點選棋子跳過相鄰棋子到空格，目標是只剩一顆。支援上一步、下一步、重置、無限提示（會算出可成功的下一步）、失敗偵測，以及多種棋盤與棋子外觀，含寫實木盤加玻璃彈珠。">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <style>
+        :root {
+            --bg:#f4efe6;
+            --fg:#2b2622;
+            --card:#ffffffa0;
+            --bd:#0002;
+            --ac:#c2571a}
+        @media(prefers-color-scheme:dark) {
+            :root:not([data-theme="light"]) {
+                --bg:#1b1815;
+                --fg:#eee6da;
+                --card:#ffffff12;
+                --bd:#fff3;
+                --ac:#ff8a4c}
+        }
+        :root[data-theme="dark"] {
+            --bg:#1b1815;
+            --fg:#eee6da;
+            --card:#ffffff12;
+            --bd:#fff3;
+            --ac:#ff8a4c}
+        * {
+            box-sizing: border-box;
+        }
+        html, body {
+            margin: 0;
+        }
+        :root {
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        html {
+            scroll-padding-top: env(safe-area-inset-top, 0px);
+        }
+        body {
+            background: var(--bg);
+            color: var(--fg);
+            font-family: system-ui, -apple-system, "Noto Sans TC", "PingFang TC", sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 14px 12px 28px;
+        }
+        h1 {
+            margin: 4px 0 2px;
+            font-size: 24px;
+            letter-spacing: 2px;
+        }
+        #stat {
+            font-size: 15px;
+            opacity: .85;
+            margin-bottom: 10px;
+        }
+        #stat b {
+            color: var(--ac);
+        }
+        .ctrl {
+            width: min(92vw, 400px);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin: 10px 0 14px;
+        }
+        .row2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .ctrl button {
+            padding: 13px 10px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 14px;
+            box-shadow: 0 2px 0 var(--bd);
+            transition: transform .08s, filter .15s;
+        }
+        .ctrl button:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: none;
+        }
+        .ctrl button.pri {
+            box-shadow: 0 3px 10px #c2571a55;
+        }
+        .card {
+            width: min(92vw, 400px);
+            background: var(--card);
+            border: 1px solid var(--bd);
+            border-radius: 16px;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+        }
+        button, select {
+            font: inherit;
+            font-size: 15px;
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--bd);
+            background: var(--card);
+            color: var(--fg);
+            cursor: pointer;
+        }
+        button:disabled {
+            opacity: .35;
+            cursor: default;
+        }
+        button.pri {
+            background: var(--ac);
+            color: #fff;
+            border-color: transparent;
+        }
+        #msg {
+            min-height: 44px;
+            text-align: center;
+            font-size: 15px;
+            max-width: 420px;
+            padding: 6px 10px;
+        }
+        #msg.bad {
+            color: #d33;
+            font-weight: 600;
+        }
+        #msg.good {
+            color: #1a9a4a;
+            font-weight: 600;
+        }
+        #wrap {
+            --s:min(12.2vw,62px);
+            padding: calc(var(--s)*.35);
+            border-radius: 26px;
+            box-shadow: 0 10px 30px #0005;
+            position: relative;
+        }
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(7, var(--s));
+            grid-template-rows: repeat(7, var(--s));
+        }
+        .cell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .hole {
+            width: 78%;
+            height: 78%;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+        .peg {
+            width: 88%;
+            height: 88%;
+            border-radius: 50%;
+            transition: transform .15s;
+        }
+        .cell.sel .peg {
+            transform: scale(1.12);
+            outline: 3px solid #ffd23f;
+            outline-offset: 2px;
+        }
+        .cell.tgt .hole::after {
+            content: "";
+            position: absolute;
+            width: 38%;
+            height: 38%;
+            border-radius: 50%;
+            background: #35d07f;
+            box-shadow: 0 0 10px #35d07f;
+            animation: p 1s infinite;
+        }
+        .cell.hf .peg {
+            animation: hp .9s infinite;
+        }
+        .cell.ht .hole {
+            box-shadow: 0 0 0 3px #ffd23f, 0 0 16px #ffd23f;
+        }
+        .cell.ho .peg {
+            opacity: .55;
+        }
+        @keyframes p {
+            50% {
+                transform: scale(1.3);
+                opacity: .6;
+            }
+        }
+        @keyframes hp {
+            50% {
+                transform: scale(1.18);
+                filter: brightness(1.3);
+            }
+        }
 /* board themes */
-[data-board=wood] #wrap{background:repeating-linear-gradient(92deg,#c8924f 0 6px,#b98040 6px 11px,#d19a58 11px 19px);border:4px solid #7a4d20}
-[data-board=wood] .hole{background:radial-gradient(circle at 50% 35%,#4a2c10,#8a5a2b);box-shadow:inset 0 3px 6px #000a,0 1px 0 #ffffff55}
-[data-board=slate] #wrap{background:linear-gradient(135deg,#4a5560,#2d343c);border:4px solid #1c2127}
-[data-board=slate] .hole{background:#1a1f25;box-shadow:inset 0 3px 6px #000c}
-[data-board=felt] #wrap{background:radial-gradient(#27855c,#16573a);border:4px solid #5a3a1c}
-[data-board=felt] .hole{background:#0d3a25;box-shadow:inset 0 2px 5px #000b}
-[data-board=neon] #wrap{background:#0a0a1c;border:2px solid #b04dff;box-shadow:0 0 24px #b04dff88}
-[data-board=neon] .hole{border:2px solid #19e6ff;box-shadow:0 0 8px #19e6ff77,inset 0 0 8px #19e6ff55}
-[data-board=paper] #wrap{background:#fffdf5;border:3px solid #333;box-shadow:4px 6px 0 #0003}
-[data-board=paper] .hole{background:#e9e3d0;border:2px solid #333}
+[data-board=wood] #wrap {
+            background: repeating-linear-gradient(92deg, #c8924f 0 6px, #b98040 6px 11px, #d19a58 11px 19px);
+            border: 4px solid #7a4d20;
+        }
+        [data-board=wood] .hole {
+            background: radial-gradient(circle at 50% 35%, #4a2c10, #8a5a2b);
+            box-shadow: inset 0 3px 6px #000a, 0 1px 0 #ffffff55;
+        }
+        [data-board=slate] #wrap {
+            background: linear-gradient(135deg, #4a5560, #2d343c);
+            border: 4px solid #1c2127;
+        }
+        [data-board=slate] .hole {
+            background: #1a1f25;
+            box-shadow: inset 0 3px 6px #000c;
+        }
+        [data-board=felt] #wrap {
+            background: radial-gradient(#27855c, #16573a);
+            border: 4px solid #5a3a1c;
+        }
+        [data-board=felt] .hole {
+            background: #0d3a25;
+            box-shadow: inset 0 2px 5px #000b;
+        }
+        [data-board=neon] #wrap {
+            background: #0a0a1c;
+            border: 2px solid #b04dff;
+            box-shadow: 0 0 24px #b04dff88;
+        }
+        [data-board=neon] .hole {
+            border: 2px solid #19e6ff;
+            box-shadow: 0 0 8px #19e6ff77, inset 0 0 8px #19e6ff55;
+        }
+        [data-board=paper] #wrap {
+            background: #fffdf5;
+            border: 3px solid #333;
+            box-shadow: 4px 6px 0 #0003;
+        }
+        [data-board=paper] .hole {
+            background: #e9e3d0;
+            border: 2px solid #333;
+        }
 /* piece themes */
-[data-piece=marble] .peg{background:radial-gradient(circle at 34% 28%,#fff 0 7%,#a8dcff 9%,#2f78cc 52%,#0b2c63 100%);box-shadow:0 4px 6px #0008,inset -3px -4px 8px #0006}
-[data-piece=wood] .peg{background:radial-gradient(circle at 40% 35%,#f0cf98,#b9803c 65%,#6d431a);box-shadow:0 3px 5px #0007,inset 0 -3px 5px #0004;border:1px solid #5a3510}
-[data-piece=metal] .peg{background:radial-gradient(circle at 34% 28%,#fff,#c6c9cf 35%,#6b6f78 75%,#33363c);box-shadow:0 4px 6px #0008}
-[data-piece=candy] .peg{background:radial-gradient(circle at 34% 28%,#fff 0 9%,#ff9ec4 11%,#ff4f93 70%,#c21d65);box-shadow:0 4px 6px #0006}
-[data-piece=flat] .peg{background:#e4572e;border:3px solid #fff8}
-[data-piece=glow] .peg{background:#19e6ff;box-shadow:0 0 14px #19e6ff,inset 0 0 10px #fff9}
-.opts{display:grid;grid-template-columns:auto 1fr;gap:10px 12px;align-items:center;font-size:14px}
-.opts label{display:contents}
-.opts select{width:100%;padding:8px 10px;font-size:14px}
-details.rules{font-size:14px;line-height:1.7}
-details.rules summary{cursor:pointer;font-weight:600;font-size:15px}
-details.rules h3{margin:12px 0 2px;font-size:14px;color:var(--ac)}
-details.rules ul{margin:2px 0;padding-left:20px}
-</style>
+[data-piece=marble] .peg {
+            background: radial-gradient(circle at 34% 28%, #fff 0 7%, #a8dcff 9%, #2f78cc 52%, #0b2c63 100%);
+            box-shadow: 0 4px 6px #0008, inset -3px -4px 8px #0006;
+        }
+        [data-piece=wood] .peg {
+            background: radial-gradient(circle at 40% 35%, #f0cf98, #b9803c 65%, #6d431a);
+            box-shadow: 0 3px 5px #0007, inset 0 -3px 5px #0004;
+            border: 1px solid #5a3510;
+        }
+        [data-piece=metal] .peg {
+            background: radial-gradient(circle at 34% 28%, #fff, #c6c9cf 35%, #6b6f78 75%, #33363c);
+            box-shadow: 0 4px 6px #0008;
+        }
+        [data-piece=candy] .peg {
+            background: radial-gradient(circle at 34% 28%, #fff 0 9%, #ff9ec4 11%, #ff4f93 70%, #c21d65);
+            box-shadow: 0 4px 6px #0006;
+        }
+        [data-piece=flat] .peg {
+            background: #e4572e;
+            border: 3px solid #fff8;
+        }
+        [data-piece=glow] .peg {
+            background: #19e6ff;
+            box-shadow: 0 0 14px #19e6ff, inset 0 0 10px #fff9;
+        }
+        .opts {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 10px 12px;
+            align-items: center;
+            font-size: 14px;
+        }
+        .opts label {
+            display: contents;
+        }
+        .opts select {
+            width: 100%;
+            padding: 8px 10px;
+            font-size: 14px;
+        }
+        details.rules {
+            font-size: 14px;
+            line-height: 1.7;
+        }
+        details.rules summary {
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 15px;
+        }
+        details.rules h3 {
+            margin: 12px 0 2px;
+            font-size: 14px;
+            color: var(--ac);
+        }
+        details.rules ul {
+            margin: 2px 0;
+            padding-left: 20px;
+        }
+    </style>
 </head>
 <body data-board="wood" data-piece="marble" id="app">
-<h1>孔明棋</h1>
-<div id="stat"></div>
-<div id="wrap"><div id="grid"></div></div>
-<div id="msg"></div>
-<div class="ctrl">
-  <div class="row2"><button id="undo">↶ 上一步</button><button id="redo">下一步 ↷</button></div>
-  <div class="row2"><button id="hint" class="pri">💡 提示</button><button id="reset">↺ 重置</button></div>
-</div>
-<div class="opts card">
-  <label>盤面<select id="lay"><option value="en">英式 33 孔</option><option value="fr">法式 37 孔</option></select></label>
-  <label>棋盤<select id="bt"><option value="wood">寫實木盤</option><option value="slate">石板</option><option value="felt">綠絨</option><option value="neon">霓虹</option><option value="paper">紙本簡約</option></select></label>
-  <label>棋子<select id="pt"><option value="marble">玻璃彈珠</option><option value="wood">木釘</option><option value="metal">金屬珠</option><option value="candy">糖果</option><option value="flat">平面圓片</option><option value="glow">發光珠</option></select></label>
-</div>
-<details class="rules card">
-  <summary>📖 規則說明</summary>
-  <h3>目標</h3>
-  <ul><li>不斷跳過並吃掉棋子，最後只剩 1 顆。</li><li>最後一顆剛好停在正中央，算完美過關。</li></ul>
-  <h3>開局</h3>
-  <ul><li>英式盤：除了正中央是空的，其他每個洞都有一顆棋子。</li><li>法式盤：空洞在左側邊緣，因為從正中央開始是解不開的。</li></ul>
-  <h3>怎麼走</h3>
-  <ul>
-    <li>點選一顆棋子，會亮起可以跳的綠點，再點綠點就會跳過去。</li>
-    <li>只能朝上、下、左、右跳，不能斜著跳。</li>
-    <li>要跳過緊鄰的一顆棋子，並且落在它後面的空格。</li>
-    <li>被跳過的棋子會被移除。每跳一次算一步。</li>
-  </ul>
-  <h3>失敗</h3>
-  <ul><li>還剩 2 顆以上，卻沒有任何棋子能跳，就算失敗。</li><li>有些局面雖然還能走，但已經不可能成功，遊戲會提醒你。</li></ul>
-  <h3>按鈕</h3>
-  <ul>
-    <li><b>上一步 / 下一步</b>：悔棋與還原，沒有次數限制。</li>
-    <li><b>提示</b>：會標出一步可以成功的走法，沒有次數限制。</li>
-    <li><b>重置</b>：回到開局。</li>
-    <li><b>盤面</b>：英式 33 孔，或法式 37 孔（四角各多 1 孔，難度比較高）。</li>
-  </ul>
-</details>
-<script>
-const N=7,D=[[0,1],[0,-1],[1,0],[-1,0]];
-let layout='en',B=[],J=[],hist=[],ix=0,sel=-1,hint=null,over=false,dead=new Set(),els=[];
-const $=id=>document.getElementById(id);
-const valid=(r,c)=>layout==='en'?(r>=2&&r<=4||c>=2&&c<=4):!((r+c<2)||(r+c>10)||(r-c>4)||(c-r>4));
-function build(){
-  const g=$('grid');g.innerHTML='';els=[];J=[];dead=new Set();
-  for(let i=0;i<49;i++){
-    const r=(i/N)|0,c=i%N,cell=document.createElement('div');cell.className='cell';
-    if(valid(r,c)){cell.innerHTML='<div class="hole"></div>';cell.onclick=()=>click(i);
-      const js=[];for(const[dr,dc]of D){const r1=r+dr,c1=c+dc,r2=r+2*dr,c2=c+2*dc;
-        if(r2>=0&&r2<N&&c2>=0&&c2<N&&valid(r1,c1)&&valid(r2,c2))js.push([r1*N+c1,r2*N+c2]);}
-      J[i]=js;}
-    g.appendChild(cell);els.push(cell);
-  }
-  reset();
-}
-function reset(){
-  B=[];for(let i=0;i<49;i++)B[i]=valid((i/N)|0,i%N)?1:2;
-  B[layout==='en'?24:14]=0;hist=[];ix=0;sel=-1;hint=null;over=false;msg('');render();
-}
-const pegs=()=>B.filter(x=>x===1).length;
-const targets=i=>(J[i]||[]).filter(([o,t])=>B[o]===1&&B[t]===0).map(x=>x[1]);
-function anyMove(){for(let i=0;i<49;i++)if(B[i]===1&&targets(i).length)return true;return false}
-function msg(t,k){const m=$('msg');m.textContent=t;m.className=k||''}
-function render(){
-  const tg=sel>=0?targets(sel):[];
-  els.forEach((el,i)=>{
-    if(B[i]===2)return;
-    const h=el.firstChild;
-    h.innerHTML=B[i]===1?'<div class="peg"></div>':'';
-    let cl='cell';
-    if(i===sel)cl+=' sel';
-    if(tg.includes(i))cl+=' tgt';
-    if(hint){if(i===hint[0])cl+=' hf';if(i===hint[2])cl+=' ht';if(i===hint[1])cl+=' ho'}
-    el.className=cl;
-  });
-  const p=pegs();
-  $('stat').innerHTML='剩餘 <b>'+p+'</b> 顆 · 已走 '+ix+' 步';
-  $('undo').disabled=ix===0;$('redo').disabled=ix>=hist.length;
-}
-function click(i){
-  if(over)return;
-  if(B[i]===1){sel=sel===i?-1:i;hint=null;render();return}
-  if(sel>=0&&B[i]===0){
-    const j=J[sel].find(([o,t])=>t===i&&B[o]===1);
-    if(j){doMove(sel,j[0],i);return}
-  }
-  sel=-1;render();
-}
-function doMove(f,o,t){
-  hist.length=ix;hist.push([f,o,t]);ix++;
-  B[f]=0;B[o]=0;B[t]=1;sel=-1;hint=null;msg('');check();render();
-}
-function check(){
-  const p=pegs();
-  if(p===1){over=true;msg(layout==='en'&&B[24]===1?'🎉 完美！最後一顆停在正中央':'🎉 成功！只剩一顆了','good');return}
-  if(!anyMove()){over=true;msg('❌ 失敗了：已經沒有可以移動的棋子（剩 '+p+' 顆）。請按「上一步」或「重置」','bad');return}
-  over=false;
-  const k=B.join('');
-  setTimeout(()=>{
-    if(B.join('')!==k||over)return;
-    const r=solve(40000);
-    if(B.join('')===k&&r.status==='none')msg('⚠️ 這個局面已經無法成功了，建議按「上一步」','bad');
-  },80);
-}
-$('undo').onclick=()=>{if(ix===0)return;const[f,o,t]=hist[--ix];B[f]=1;B[o]=1;B[t]=0;sel=-1;hint=null;over=false;msg('');check2();render()};
-$('redo').onclick=()=>{if(ix>=hist.length)return;const[f,o,t]=hist[ix++];B[f]=0;B[o]=0;B[t]=1;sel=-1;hint=null;msg('');check();render()};
-function check2(){if(!anyMove()&&pegs()>1){over=true;msg('❌ 沒有可走的棋子了','bad')}}
-$('reset').onclick=reset;
-/* solver */
-let nodes=0,cap=0,abort=false;
-function dfs(b,p){
-  if(p===1)return true;
-  const k=b.join('');if(dead.has(k))return false;
-  if(++nodes>cap){abort=true;return false}
-  for(let i=0;i<49;i++){if(b[i]!==1)continue;
-    for(const[o,t]of J[i]){if(b[o]!==1||b[t]!==0)continue;
-      b[i]=0;b[o]=0;b[t]=1;const ok=dfs(b,p-1);b[i]=1;b[o]=1;b[t]=0;
-      if(ok)return true;if(abort)return false;}}
-  dead.add(k);return false;
-}
-function solve(c){
-  nodes=0;cap=c;abort=false;const b=B.slice(),p=pegs();
-  if(p===1)return{status:'win'};
-  for(let i=0;i<49;i++){if(b[i]!==1)continue;
-    for(const[o,t]of J[i]){if(b[o]!==1||b[t]!==0)continue;
-      b[i]=0;b[o]=0;b[t]=1;const ok=dfs(b,p-1);b[i]=1;b[o]=1;b[t]=0;
-      if(ok)return{status:'ok',move:[i,o,t]};if(abort)return{status:'unknown'};}}
-  return{status:'none'};
-}
-$('hint').onclick=()=>{
-  if(over&&pegs()===1)return;
-  msg('思考中…');
-  setTimeout(()=>{
-    const r=solve(1500000);
-    if(r.status==='ok'){hint=r.move;sel=-1;msg('💡 黃框的棋子跳過半透明的棋子，落到黃色空格（走這步仍可成功）');}
-    else if(r.status==='none')msg('這個局面已經無解了，請按「上一步」或「重置」','bad');
-    else msg('這個局面太複雜，暫時算不出來，請再按一次提示試試');
-    render();
-  },30);
-};
-/* themes */
-function setT(b,p){const a=$('app');a.dataset.board=b;a.dataset.piece=p;$('bt').value=b;$('pt').value=p;try{localStorage.setItem('peg-theme',b+'|'+p)}catch(e){}}
-$('bt').onchange=e=>setT(e.target.value,$('pt').value);
-$('pt').onchange=e=>setT($('bt').value,e.target.value);
-$('lay').onchange=e=>{layout=e.target.value;build()};
-try{const s=(localStorage.getItem('peg-theme')||'').split('|');if(s.length===2&&s[0])setT(s[0],s[1])}catch(e){}
-build();
-</script>
+    <h1>孔明棋</h1>
+    <div id="stat"></div>
+    <div id="wrap">
+        <div id="grid"></div>
+    </div>
+    <div id="msg"></div>
+    <div class="ctrl">
+        <div class="row2"><button id="undo">↶ 上一步</button><button id="redo">下一步 ↷</button></div>
+        <div class="row2"><button id="hint" class="pri">💡 提示</button><button id="reset">↺ 重置</button></div>
+    </div>
+    <div class="opts card"> <label>盤面<select id="lay"><option value="en">英式 33 孔</option><option value="fr">法式 37 孔</option></select></label> <label>棋盤<select id="bt"><option value="wood">寫實木盤</option><option value="slate">石板</option><option value="felt">綠絨</option><option value="neon">霓虹</option><option value="paper">紙本簡約</option></select></label> <label>棋子<select id="pt"><option value="marble">玻璃彈珠</option><option value="wood">木釘</option><option value="metal">金屬珠</option><option value="candy">糖果</option><option value="flat">平面圓片</option><option value="glow">發光珠</option></select></label>
+    </div>
+    <details class="rules card"> <summary>📖 規則說明</summary>
+        <h3>目標</h3>
+        <ul>
+            <li>不斷跳過並吃掉棋子，最後只剩 1 顆。</li>
+            <li>最後一顆剛好停在正中央，算完美過關。</li>
+        </ul>
+        <h3>開局</h3>
+        <ul>
+            <li>英式盤：除了正中央是空的，其他每個洞都有一顆棋子。</li>
+            <li>法式盤：空洞在左側邊緣，因為從正中央開始是解不開的。</li>
+        </ul>
+        <h3>怎麼走</h3>
+        <ul>
+            <li>點選一顆棋子，會亮起可以跳的綠點，再點綠點就會跳過去。</li>
+            <li>只能朝上、下、左、右跳，不能斜著跳。</li>
+            <li>要跳過緊鄰的一顆棋子，並且落在它後面的空格。</li>
+            <li>被跳過的棋子會被移除。每跳一次算一步。</li>
+        </ul>
+        <h3>失敗</h3>
+        <ul>
+            <li>還剩 2 顆以上，卻沒有任何棋子能跳，就算失敗。</li>
+            <li>有些局面雖然還能走，但已經不可能成功，遊戲會提醒你。</li>
+        </ul>
+        <h3>按鈕</h3>
+        <ul>
+            <li><b>上一步 / 下一步</b>：悔棋與還原，沒有次數限制。</li>
+            <li><b>提示</b>：會標出一步可以成功的走法，沒有次數限制。</li>
+            <li><b>重置</b>：回到開局。</li>
+            <li><b>盤面</b>：英式 33 孔，或法式 37 孔（四角各多 1 孔，難度比較高）。</li>
+        </ul>
+    </details>
+    <script>
+        const N = 7, D = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+        let layout = 'en', B = [], J = [], hist = [], ix = 0, sel = -1, hint = null, over = false, els = [];
+        const $ = id => document.getElementById(id);
+        const valid = (r, c) => layout === 'en' ? (r >= 2 && r <= 4 || c >= 2 && c <= 4) : !((r + c < 2) || (r + c > 10) || (r - c > 4) || (c - r > 4));
+        function build() {
+            const g = $('grid');
+            g.innerHTML = '';
+            els = [];
+            J = [];
+            for (let i = 0; i < 49; i++) {
+                const r = (i / N) | 0,
+                c = i % N,
+                cell = document.createElement('div');
+                cell.className = 'cell';
+                if (valid(r, c)) {
+                    cell.innerHTML = '<div class="hole"></div>';
+                    cell.onclick = () => click(i);
+                    const js = [];
+                    for (const[dr, dc]of D) {
+                        const r1 = r + dr,
+                        c1 = c + dc,
+                        r2 = r + 2 * dr,
+                        c2 = c + 2 * dc;
+                        if (r2 >= 0 && r2 < N && c2 >= 0 && c2 < N && valid(r1, c1) && valid(r2, c2))
+                            js.push([r1 * N + c1, r2 * N + c2]);
+                    }
+                    J[i] = js;
+                }
+                g.appendChild(cell);
+                els.push(cell);
+            }
+            reset();
+        }
+        function reset() {
+            B = [];
+            for (let i = 0; i < 49; i++)
+                B[i] = valid((i / N) | 0, i % N) ? 1 : 2;
+            B[layout === 'en' ? 24 : 14] = 0;
+            hist = [];
+            ix = 0;
+            sel = -1;
+            hint = null;
+            over = false;
+            msg('');
+            info = null;
+            wantHint = false;
+            job++;
+            if (busy && worker) {
+                worker.terminate();
+                worker = null;
+                busy = false
+            }
+            render();
+        }
+        const pegs = () => B.filter(x => x === 1).length;
+        const targets = i => (J[i] || []).filter(([o, t]) => B[o] === 1 && B[t] === 0).map(x => x[1]);
+        function anyMove() {
+            for (let i = 0; i < 49; i++)
+                if (B[i] === 1 && targets(i).length)
+                    return true;
+            return false
+        }
+        function msg(t, k) {
+            const m = $('msg');
+            m.textContent = t;
+            m.className = k || ''
+        }
+        function render() {
+            const tg = sel >= 0 ? targets(sel) : [];
+            els.forEach(
+                (el, i) => {
+                    if (B[i] === 2)
+                        return;
+                    const h = el.firstChild;
+                    h.innerHTML = B[i] === 1 ? '<div class="peg"></div>' : '';
+                    let cl = 'cell';
+                    if (i === sel)
+                        cl += ' sel';
+                    if (tg.includes(i))
+                        cl += ' tgt';
+                    if (hint) {
+                        if (i === hint[0])
+                            cl += ' hf';
+                        if (i === hint[2])
+                            cl += ' ht';
+                        if (i === hint[1])
+                            cl += ' ho'
+                    }
+                    el.className = cl;
+                }
+            );
+            const p = pegs();
+            $('stat').innerHTML = '剩餘 <b>' + p + '</b> 顆 · 已走 ' + ix + ' 步';
+            $('undo').disabled = ix === 0;
+            $('redo').disabled = ix >= hist.length;
+        }
+        function click(i) {
+            if (over)
+                return;
+            if (B[i] === 1) {
+                sel = sel === i ? -1 : i;
+                hint = null;
+                render();
+                return
+            }
+            if (sel >= 0 && B[i] === 0) {
+                const j = J[sel].find(([o, t]) => t === i && B[o] === 1);
+                if (j) {
+                    doMove(sel, j[0], i);
+                    return
+                }
+            }
+            sel = -1;
+            render();
+        }
+        function doMove(f, o, t) {
+            hist.length = ix;
+            hist.push([f, o, t]);
+            ix++;
+            B[f] = 0;
+            B[o] = 0;
+            B[t] = 1;
+            sel = -1;
+            hint = null;
+            msg('');
+            check();
+            render();
+        }
+        function check() {
+            const p = pegs();
+            wantHint = false;
+            over = false;
+            analyze();
+            if (p === 1) {
+                over = true;
+                msg(layout === 'en' && B[24] === 1 ? '🎉 完美！最後一顆停在正中央' : '🎉 成功！只剩一顆了', 'good');
+                return
+            }
+            if (!anyMove()) {
+                over = true;
+                msg('❌ 失敗了：已經沒有可以移動的棋子（剩 ' + p + ' 顆）。請按「上一步」或「重置」', 'bad');
+                return
+            }
+            msg('計算中…');
+        }
+        $('undo').onclick = () => {
+            if (ix === 0)
+                return;
+            const[f, o, t] = hist[--ix];
+            B[f] = 1;
+            B[o] = 1;
+            B[t] = 0;
+            sel = -1;
+            hint = null;
+            msg('');
+            check();
+            render()
+        };
+        $('redo').onclick = () => {
+            if (ix >= hist.length)
+                return;
+            const[f, o, t] = hist[ix++];
+            B[f] = 0;
+            B[o] = 0;
+            B[t] = 1;
+            sel = -1;
+            hint = null;
+            msg('');
+            check();
+            render()
+        };
+        $('reset').onclick = reset;
+        /* solver */
+        function solverCore() {
+            let n = 0,
+            need = [],
+            M = [],
+            S = [],
+            dead = new Set(),
+            nodes = 0,
+            cap = 0,
+            cells = [],
+            C = [[0, 0], [0, 0]],
+            P = [];
+            const has = (x, i) => x[i >>> 5] & (1 << (i & 31));
+            const put = (x, i) => {
+                x[i >>> 5] |= 1 << (i & 31)
+            };
+            function init(list) {
+                cells = list;
+                n = list.length;
+                dead = new Set();
+                M = [];
+                C = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]];
+                const id = {};
+                list.forEach((c, i) => id[c] = i);
+                list.forEach(
+                    (c, i) => {
+                        const r = (c / 7) | 0,
+                        q = c % 7;
+                        put(C[(r + q) % 3], i);
+                        put(C[3 + (r - q + 6) % 3], i);
+                        for (const[dr, dc]of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+                            const r2 = r + 2 * dr,
+                            q2 = q + 2 * dc;
+                            if (r2 < 0 || r2 > 6 || q2 < 0 || q2 > 6)
+                                continue;
+                            const a = id[(r + dr) * 7 + q + dc],
+                            t = id[r2 * 7 + q2];
+                            if (a === undefined || t === undefined)
+                                continue;
+                            const need = [0, 0],
+                            flip = [0, 0];
+                            put(need, i);
+                            put(need, a);
+                            put(flip, i);
+                            put(flip, a);
+                            put(flip, t);
+                            M.push(
+                                {
+                                    need,
+                                    flip,
+                                    m:[c, list[a], list[t]],
+                                    w: Math.abs(r - 3) + Math.abs(q - 3) - Math.abs(r2 - 3) - Math.abs(q2 - 3)
+                                }
+                            );
+                        }
+                    }
+                );
+                M.sort((a, b) => b.w - a.w);
+                const sym = [
+                    (r, c) =>[r, c],
+                    (r, c) =>[c, 6 - r],
+                    (r, c) =>[6 - r, 6 - c],
+                    (r, c) =>[6 - c, r],
+                    (r, c) =>[r, 6 - c],
+                    (r, c) =>[6 - r, c],
+                    (r, c) =>[c, r],
+                    (r, c) =>[6 - c, 6 - r]
+                ];
+                S = sym.map(
+                    f => {
+                        const to = list.map(c => {
+                            const[r, q] = f((c / 7) | 0, c % 7);
+                            return id[r * 7 + q]
+                        });
+                        const T = [];
+                        for (let k = 0; k < 5; k++) {
+                            const lo = new Int32Array(256),
+                            hi = new Int32Array(256);
+                            for (let v = 0; v < 256; v++) {
+                                const x = [0, 0];
+                                for (let j = 0; j < 8; j++)
+                                    if (v >> j & 1 && k * 8 + j < n)
+                                        put(x, to[k * 8 + j]);
+                                lo[v] = x[0];
+                                hi[v] = x[1];
+                            }
+                            T.push([lo, hi]);
+                        }
+                        return T;
+                    }
+                );
+                /* 寶塔函數：任何一步都不會讓總值增加，用來提早認出死局 */
+                let seed = 1;
+                const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+                const lines = M.map(x => x.m.map(c => id[c])),
+                found = new Map();
+                for (let g = 0; g < 4000; g++) {
+                    const v = list.map(() => {
+                        const x = rnd();
+                        return x < .2 ? -1 : x < .6 ? 0 : 1
+                    });
+                    let again = true,
+                    round = 0;
+                    while (again && round++ < 50) {
+                        again = false;
+                        for (const[a, b, t]of lines)
+                            if (v[a] + v[b] < v[t]) {
+                                v[t] = v[a] + v[b];
+                                again = true;
+                            }
+                    }
+                    if (again || Math.min(...v) < -2 || !v.some(x => x > 0))
+                        continue;
+                    const sum = v.reduce((x, y) => x + y, 0),
+                    top = Math.max(...v);
+                    found.set(v.join(), {
+                        v,
+                        score: (sum - top) / v.filter(x => x !== 0).length
+                    });
+                }
+                P = [...found.values()].sort((a, b) => a.score - b.score).slice(0, 40).map(({ v }) => v);
+            }
+            /* 八個旋轉／鏡像視為同一局面 */
+            function key(l, h) {
+                let best = Infinity;
+                for (const T of S) {
+                    let a = 0,
+                    b = 0;
+                    for (let k = 0; k < 5; k++) {
+                        const v = k < 4 ? (l >>> (8 * k)) & 255 : h & 255;
+                        a |= T[k][0][v];
+                        b |= T[k][1][v];
+                    }
+                    const x = (a >>> 0) + (b >>> 0) * 4294967296;
+                    if (x < best)
+                        best = x;
+                }
+                return best;
+            }
+            const bits = x => {
+                x -= (x >>> 1) & 0x55555555;
+                x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+                return Math.imul((x + (x >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24
+            };
+            const par = (l, h, i) => (bits(l & C[i][0]) + bits(h & C[i][1])) & 1;
+            const sig = (l, h) => {
+                const a = par(l, h, 0),
+                b = par(l, h, 1),
+                c = par(l, h, 2),
+                d = par(l, h, 3),
+                e = par(l, h, 4),
+                f = par(l, h, 5);
+                return(a ^ b) | (b ^ c) << 1 | (d ^ e) << 2 | (e ^ f) << 3
+            };
+            /* 回傳 1=有解 0=無解 -1=超出計算上限 */
+            function dfs(l, h, p, path, val) {
+                if (p === 1)
+                    return 1;
+                const k = key(l, h);
+                if (dead.has(k))
+                    return 0;
+                if (++nodes > cap)
+                    return -1;
+                for (const x of M) {
+                    if ((l & x.need[0]) !== x.need[0] || (h & x.need[1]) !== x.need[1])
+                        continue;
+                    if ((l & (x.flip[0] ^ x.need[0])) || (h & (x.flip[1] ^ x.need[1])))
+                        continue;
+                    let ok = true;
+                    const next = new Array(val.length);
+                    for (let j = 0; j < val.length; j++) {
+                        const w = val[j] + x.d[j];
+                        if (w < need[j]) {
+                            ok = false;
+                            break
+                        }
+                        next[j] = w;
+                    }
+                    if (!ok)
+                        continue;
+                    const r = dfs(l ^ x.flip[0], h ^ x.flip[1], p - 1, path, next);
+                    if (r) {
+                        if (r === 1)
+                            path.push(x.m);
+                        return r;
+                    }
+                }
+                if (dead.size < 2e6)
+                    dead.add(k);
+                return 0;
+            }
+            function solve(board, c) {
+                const b = [0, 0];
+                let p = 0;
+                cells.forEach((cell, i) => {
+                    if (board[cell] === 1) {
+                        put(b, i);
+                        p++
+                    }
+                });
+                if (p === 1)
+                    return {
+                        status: 'win'
+                    };
+                    /* 快速排除：剩一顆時的「位置類別」必須和現在相同 */
+                const s = sig(b[0], b[1]);
+                const goals = [];
+                cells.forEach((_, i) => {
+                    const x = [0, 0];
+                    put(x, i);
+                    if (sig(x[0], x[1]) === s)
+                        goals.push(i)
+                });
+                if (!goals.length)
+                    return {
+                        status: 'none'
+                    };
+                need = P.map(v => Math.min(...goals.map(i => v[i])));
+                const val = P.map(v => cells.reduce((a, _, i) => a + (has(b, i) ? v[i] : 0), 0));
+                if (val.some((w, j) => w < need[j]))
+                    return {
+                        status: 'none'
+                    };
+                const id = {};
+                cells.forEach((c, i) => id[c] = i);
+                for (const x of M) {
+                    const[a, o, t] = x.m.map(c => id[c]);
+                    x.d = P.map(v => v[t] - v[a] - v[o]);
+                }
+                /* 分多次嘗試，每次換一點走法順序，避免卡在同一個死胡同 */
+                let used = 0,
+                r = -1,
+                path = [],
+                z = 1;
+                for (let t = 0; r === -1 && used < c; t++) {
+                    if (t) {
+                        const noise = [3, 6, 12, 1][t % 4];
+                        M.forEach(x => {
+                            z = (z * 48271) % 2147483647;
+                            x.r = x.w * 2 + noise * z / 2147483647
+                        });
+                        M.sort((a, b) => b.r - a.r);
+                    }
+                    nodes = 0;
+                    cap = 250000;
+                    path = [];
+                    r = dfs(b[0], b[1], p, path, val);
+                    used += nodes;
+                }
+                M.sort((a, b) => b.w - a.w);
+                return r === 1 ? {
+                    status: 'ok',
+                    path: path.reverse()
+                } : {
+                    status: r === 0 ? 'none' : 'unknown'
+                };
+            }
+            return {
+                init,
+                solve
+            };
+        }
+        /* 背景計算，不讓畫面卡住 */
+        const CAP = 12e6;
+        let worker = null, busy = false, job = 0, info = null, wantHint = false, local = null;
+        function workerMain() {
+            let s,
+            id = '';
+            onmessage = e => {
+                const d = e.data;
+                if (d.cells.join() !== id) {
+                    id = d.cells.join();
+                    s = solverCore();
+                    s.init(d.cells);
+                }
+                const r = s.solve(d.boards[0], d.cap);
+                postMessage({
+                    job: d.job,
+                    r
+                });
+                /* 無解的話，往回找最近一個還有解的局面 */
+                if (r.status === 'none' && d.boards.length > 1) {
+                    /* 有解的局面，之前的局面一定也有解，所以可以二分搜尋 */
+                    let lo = 0,
+                    hi = d.boards.length - 1;
+                    while (hi - lo > 1) {
+                        const m = (lo + hi) >> 1,
+                        q = s.solve(d.boards[m], d.cap);
+                        if (q.status === 'unknown') {
+                            hi = 0;
+                            break;
+                        }
+                        if (q.status === 'none')
+                            lo = m;
+                        else
+                            hi = m;
+                    }
+                    postMessage({
+                        job: d.job,
+                        r,
+                        back: hi
+                    });
+                }
+            };
+        }
+        function analyze() {
+            info = null;
+            job++;
+            if (busy && worker) {
+                worker.terminate();
+                worker = null;
+            }
+            busy = false;
+            if (pegs() === 1)
+                return;
+            const boards = [B.slice()],
+            b = B.slice();
+            for (let k = ix - 1; k >= 0; k--) {
+                const[f, o, t] = hist[k];
+                b[f] = 1;
+                b[o] = 1;
+                b[t] = 0;
+                boards.push(b.slice());
+            }
+            const d = {
+                job,
+                boards,
+                cells: B.map((v, i) => v === 2 ? -1 : i).filter(i => i >= 0),
+                cap: CAP
+            };
+            try {
+                if (!worker) {
+                    worker = new Worker(
+                        URL.createObjectURL(
+                            new Blob([solverCore.toString() + ';(' + workerMain.toString() + ')()'], {
+                                type: 'text/javascript'
+                            })
+                        )
+                    );
+                    worker.onmessage = e => result(e.data);
+                    worker.onerror = () => {
+                        worker = null;
+                        busy = false;
+                        msg('無法啟動計算功能', 'bad')
+                    };
+                }
+                busy = true;
+                worker.postMessage(d);
+            } catch (e) {
+                /* 瀏覽器不支援背景計算時的備用方式 */
+                setTimeout(
+                    () => {
+                        if (d.job !== job)
+                            return;
+                        if (!local) {
+                            local = solverCore()
+                        }
+                        local.init(d.cells);
+                        result({
+                            job: d.job,
+                            r: local.solve(d.boards[0], 1e6)
+                        })
+                    },
+                    30
+                );
+            }
+        }
+        function result(d) {
+            if (d.job !== job)
+                return;
+            busy = d.r.status === 'none' && d.back === undefined && ix > 0;
+            info = {
+                ...d.r,
+                back: d.back
+            };
+            show();
+        }
+        function show() {
+            if (!info)
+                return;
+            const s = info.status;
+            if (!anyMove()) {
+                over = true;
+                msg(
+                    '❌ 失敗了：已經沒有可以移動的棋子（剩 ' + pegs() + ' 顆）。' + (info.back ? '退回 ' + info.back + ' 步才有解' : '請按「上一步」或「重置」'),
+                    'bad'
+                );
+            } else
+                if (s === 'none')
+                    msg(
+                        '⚠️ 這個局面已經無解了' + (info.back ? '，要按「上一步」' + info.back + ' 次才會回到有解的局面' : busy ? '，正在找要退幾步…' : '，請按「上一步」或「重置」'),
+                        'bad'
+                    );
+                else
+                    if (wantHint) {
+                        if (s === 'ok') {
+                            hint = info.path[0];
+                            sel = -1;
+                            msg('💡 黃框的棋子跳過半透明的棋子，落到黃色空格（走這步仍可成功）');
+                        } else
+                            msg('這個局面太複雜，暫時算不出有沒有解');
+                        wantHint = false;
+                    } else
+                        msg(s === 'ok' ? '✅ 目前局面有解' : '❔ 這個局面太複雜，還無法判斷有沒有解', s === 'ok' ? 'good' : '');
+            render();
+        }
+        $('hint').onclick = () => {
+            if (pegs() === 1)
+                return;
+            wantHint = true;
+            if (info && !busy) {
+                if (info.status === 'unknown')
+                    analyze();
+                else {
+                    show();
+                    return
+                }
+            }
+            if (!info) {
+                msg('思考中…');
+                if (!busy)
+                    analyze();
+            } else
+                show();
+        };
+        /* themes */
+        function setT(b, p) {
+            const a = $('app');
+            a.dataset.board = b;
+            a.dataset.piece = p;
+            $('bt').value = b;
+            $('pt').value = p;
+            try {
+                localStorage.setItem('peg-theme', b + '|' + p)
+            } catch (e) {}
+        }
+        $('bt').onchange = e => setT(e.target.value, $('pt').value);
+        $('pt').onchange = e => setT($('bt').value, e.target.value);
+        $('lay').onchange = e => {
+            layout = e.target.value;
+            build()
+        };
+        try {
+            const s = (localStorage.getItem('peg-theme') || '').split('|');
+            if (s.length === 2 && s[0])
+                setT(s[0], s[1])
+        } catch (e) {}
+        build();
+    </script>
 </body>
 </html>
