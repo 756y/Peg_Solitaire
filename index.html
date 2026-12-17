@@ -495,7 +495,7 @@
                 over = true;
                 msg('❌ 失敗了：已經沒有可以移動的棋子（剩 ' + p + ' 顆）。請按「上一步」或「重置」', 'bad')
             } else
-                msg('計算中…');
+                msg('');
             analyze();
         }
         $('undo').onclick = () => {
@@ -856,7 +856,10 @@
         };
         /* 八個旋轉／鏡像方向一起記下來 */
         /* 算過的結果存在瀏覽器裡，重置或重新整理後也不用再算 */
-        const STORE = 'peg-known-v1', MAX = 5000;
+        const STORE = 'peg-known-v2', MAX = 5000;
+        try {
+            localStorage.removeItem('peg-known-v1')
+        } catch (e) {}
         let saved = [], loading = false, timer = 0;
         const loaded = new Set();
         function record(entry) {
@@ -950,8 +953,16 @@
         /* 不用重新計算就能回答時，回傳 true */
         function recall() {
             const k = B.join(''),
-            list = good.get(k);
-            if (list) {
+            list = (good.get(k) || []).filter(
+                ([f, o, t]) => {
+                    const b = B.slice();
+                    b[f] = 0;
+                    b[o] = 0;
+                    b[t] = 1;
+                    return !lost.has(b.join(''))
+                }
+            );
+            if (list.length) {
                 for (let i = 0; i < ix; i++)
                     addGood(at(i), hist[i]);
                 info = {
@@ -1006,7 +1017,8 @@
                 if (r.status === 'none' && d.boards.length > 1) {
                     /* 有解的局面，之前的局面一定也有解，所以可以二分搜尋 */
                     let lo = 0,
-                    hi = d.boards.length - 1;
+                    hi = d.boards.length - 1,
+                    path = null;
                     while (hi - lo > 1) {
                         const m = (lo + hi) >> 1,
                         q = s.solve(d.boards[m], d.cap);
@@ -1016,13 +1028,16 @@
                         }
                         if (q.status === 'none')
                             lo = m;
-                        else
+                        else {
                             hi = m;
+                            path = q.path;
+                        }
                     }
                     postMessage({
                         job: d.job,
                         r,
-                        back: hi
+                        back: hi,
+                        path
                     });
                 }
             };
@@ -1030,6 +1045,7 @@
         function analyze(force) {
             info = null;
             job++;
+            thinking();
             if (busy && worker) {
                 worker.terminate();
                 worker = null;
@@ -1108,7 +1124,8 @@
                     addLost(B);
                     if (d.back) {
                         addLost(at(ix - d.back + 1));
-                        addGood(at(ix - d.back), hist[ix - d.back]);
+                        if (d.path)
+                            addPath(at(ix - d.back), d.path);
                         for (let i = 0; i < ix - d.back; i++)
                             addGood(at(i), hist[i]);
                     }
@@ -1121,6 +1138,7 @@
             show();
         }
         function show() {
+            thinking();
             if (!info)
                 return;
             const s = info.status;
@@ -1141,13 +1159,17 @@
                         if (s === 'ok') {
                             hint = info.path[0];
                             sel = -1;
-                            msg('💡 黃框的棋子跳過半透明的棋子，落到黃色空格（走這步仍可成功）');
+                            msg('');
                         } else
-                            msg('這個局面太複雜，暫時算不出有沒有解');
+                            msg('暫時算不出提示');
                         wantHint = false;
                     } else
-                        msg(s === 'ok' ? '✅ 目前局面有解' : '❔ 這個局面太複雜，還無法判斷有沒有解', s === 'ok' ? 'good' : '');
+                        msg('');
             render();
+        }
+        /* 提示還在算的時候，只在按鈕上顯示 */
+        function thinking() {
+            $('hint').textContent = wantHint && !info ? '💡 …' : '💡 提示'
         }
         $('hint').onclick = () => {
             if (pegs() === 1)
@@ -1162,11 +1184,11 @@
                 }
             }
             if (!info) {
-                msg('思考中…');
                 if (!busy)
                     analyze();
             } else
                 show();
+            thinking();
         };
         /* themes */
         function setT(b, p) {
