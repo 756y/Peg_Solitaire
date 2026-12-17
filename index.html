@@ -393,6 +393,7 @@
             hint = null;
             over = false;
             msg('');
+            loadRoutes();
             info = null;
             wantHint = false;
             job++;
@@ -481,18 +482,21 @@
             const p = pegs();
             wantHint = false;
             over = false;
-            analyze();
             if (p === 1) {
+                job++;
+                info = null;
+                for (let i = 0; i < ix; i++)
+                    addGood(at(i), hist[i]);
                 over = true;
                 msg(layout === 'en' && B[24] === 1 ? '🎉 完美！最後一顆停在正中央' : '🎉 成功！只剩一顆了', 'good');
                 return
             }
             if (!anyMove()) {
                 over = true;
-                msg('❌ 失敗了：已經沒有可以移動的棋子（剩 ' + p + ' 顆）。請按「上一步」或「重置」', 'bad');
-                return
-            }
-            msg('計算中…');
+                msg('❌ 失敗了：已經沒有可以移動的棋子（剩 ' + p + ' 顆）。請按「上一步」或「重置」', 'bad')
+            } else
+                msg('計算中…');
+            analyze();
         }
         $('undo').onclick = () => {
             if (ix === 0)
@@ -524,6 +528,8 @@
         /* solver */
         function solverCore() {
             let n = 0,
+            top = 0,
+            good = new Set(),
             need = [],
             M = [],
             S = [],
@@ -541,6 +547,7 @@
                 cells = list;
                 n = list.length;
                 dead = new Set();
+                good = new Set();
                 M = [];
                 C = [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]];
                 const id = {};
@@ -682,6 +689,9 @@
                 const k = key(l, h);
                 if (dead.has(k))
                     return 0;
+                if (p < top && good.has(k))
+                    return 1;
+                    /* 接上已知有解的局面就不用再往下算 */
                 if (++nodes > cap)
                     return -1;
                 for (const x of M) {
@@ -701,16 +711,28 @@
                     }
                     if (!ok)
                         continue;
-                    const r = dfs(l ^ x.flip[0], h ^ x.flip[1], p - 1, path, next);
+                    const L = l ^ x.flip[0],
+                    H = h ^ x.flip[1];
+                    const r = dfs(L, H, p - 1, path, next);
                     if (r) {
                         if (r === 1)
                             path.push(x.m);
                         return r;
                     }
                 }
-                if (dead.size < 2e6)
+                if (dead.size < 5e6)
                     dead.add(k);
                 return 0;
+            }
+            function learn(boards) {
+                for (const s of boards) {
+                    const b = [0, 0];
+                    cells.forEach((cell, i) => {
+                        if (s[cell] === '1')
+                            put(b, i)
+                    });
+                    good.add(key(b[0], b[1]));
+                }
             }
             function solve(board, c) {
                 const b = [0, 0];
@@ -766,6 +788,7 @@
                     }
                     nodes = 0;
                     cap = 250000;
+                    top = p;
                     path = [];
                     r = dfs(b[0], b[1], p, path, val);
                     used += nodes;
@@ -780,8 +803,185 @@
             }
             return {
                 init,
-                solve
+                solve,
+                learn
             };
+        }
+        /* 已知局面：good 記「有解，可以這樣走」，lost 記「確定無解」，hard 記「算不出來」 */
+        const ROUTES = {
+            "en":[
+                "38.24 33.31 46.32 19.33 44.46 30.44 28.30 15.29 14.28 17.15 3.17 2.16 24.38 17.19 4.18 15.17 25.11 20.18 34.20 17.19 20.18 11.25 23.37 28.30 25.39 46.32 33.31 31.29 44.30 29.31 38.24",
+                "26.24 11.25 20.18 25.11 4.18 39.25 34.32 31.33 29.31 44.30 31.29 45.31 28.30 14.28 31.29 28.30 17.19 15.17 2.16 16.18 3.17 17.31 18.20 20.34 34.32 25.39 46.32 23.37 32.30 37.23 22.24",
+                "38.24 29.31 44.30 15.29 46.44 23.37 9.23 28.30 18.16 4.18 3.17 14.28 25.11 27.25 20.18 17.19 32.18 34.32 39.25 19.17 24.26 31.29 44.30 23.37 28.30 37.23 23.9 2.16 16.18 11.25 26.24",
+                "38.24 33.31 46.32 19.33 44.46 17.19 3.17 20.18 34.20 17.19 20.18 15.17 2.16 29.15 17.19 15.17 4.18 25.39 46.32 24.10 19.17 10.24 24.22 31.29 33.31 28.30 14.28 31.29 28.30 37.23 22.24",
+                "26.24 11.25 20.18 9.11 34.20 24.10 3.17 38.24 29.31 44.30 46.44 17.19 4.18 31.29 28.30 33.31 23.9 2.16 21.23 23.9 14.16 9.23 24.26 23.37 44.30 30.32 39.25 25.11 20.18 11.25 26.24",
+                "22.24 37.23 28.30 14.28 39.37 31.29 44.30 33.31 18.32 20.18 27.25 46.44 23.37 9.23 44.30 30.16 28.30 25.39 30.32 17.31 15.17 17.19 4.18 2.4 31.33 34.32 39.25 25.11 4.18 19.17 10.24",
+                "22.24 9.23 14.16 28.14 30.28 44.30 39.37 46.44 17.15 14.16 3.17 17.15 31.17 33.31 18.16 4.18 31.29 44.30 23.37 28.30 37.23 23.9 2.16 15.17 25.11 20.18 34.20 17.19 20.18 11.25 26.24",
+                "26.24 11.25 20.18 34.20 9.11 23.9 37.23 28.30 2.16 39.37 15.29 14.28 4.2 23.9 37.23 28.30 2.16 17.19 20.18 25.39 46.32 11.25 44.46 25.39 46.32 31.29 33.31 16.30 24.38 29.31 38.24"
+            ],
+            "fr":[
+                "28.14 23.21 36.22 21.23 8.22 23.21 9.23 14.28 18.16 20.18 3.17 12.10 34.20 33.19 23.9 2.16 25.23 23.9 9.11 11.25 20.18 25.11 4.18 17.19 31.33 46.32 40.26 45.31 19.33 31.29 28.30 33.31 31.29 44.30 29.31",
+                "28.14 23.21 36.22 21.23 8.22 23.21 37.23 39.37 44.30 14.28 46.44 17.15 19.17 4.18 2.16 33.19 12.26 25.39 31.29 28.30 17.31 15.17 17.19 20.18 3.17 34.20 17.19 19.33 40.26 23.37 44.30 30.32 39.25 25.27 20.34",
+                "28.14 30.28 44.30 39.37 36.38 46.44 15.29 17.15 19.17 2.16 8.22 4.18 29.15 33.19 12.26 31.29 28.30 23.37 44.30 25.23 23.9 14.16 9.23 23.37 37.39 39.25 17.19 3.17 20.18 34.20 17.19 19.33 40.26 25.27 20.34",
+                "28.14 23.21 37.23 8.22 29.15 16.30 14.16 9.23 11.9 24.10 38.24 33.31 46.32 3.17 24.10 2.16 19.17 31.33 34.32 25.39 27.25 40.38 45.31 23.37 44.30 31.29 36.22 21.23 23.9 9.11 4.18 17.19 20.18 25.11 12.10",
+                "28.14 23.21 9.23 36.22 14.16 11.9 8.10 25.11 4.18 27.25 12.26 2.4 33.19 25.11 4.18 39.25 30.32 44.30 45.31 23.9 21.23 9.11 30.16 25.39 46.32 11.25 16.18 19.17 31.33 34.32 17.31 31.33 40.26 25.27 20.34",
+                "28.14 23.21 9.23 8.22 30.16 44.30 21.23 36.22 46.44 39.37 25.39 11.25 20.18 18.32 39.25 34.32 23.9 2.16 16.18 3.17 25.11 4.18 27.25 17.19 12.26 25.27 31.29 44.30 29.31 31.33 40.26 27.25 25.23 23.21 14.28",
+                "28.14 30.28 44.30 46.44 39.37 36.38 15.29 25.39 11.25 20.18 34.32 9.11 12.10 39.37 24.38 29.31 44.30 31.29 28.30 17.15 3.17 14.16 25.11 4.18 17.19 19.33 40.26 27.25 25.39 39.37 23.9 2.16 37.23 23.9 8.10",
+                "28.14 30.28 44.30 46.44 15.29 36.22 39.37 17.15 19.17 2.16 4.18 15.29 33.19 12.26 25.11 27.25 11.9 8.10 31.33 29.31 34.32 44.30 17.15 3.17 14.16 17.15 24.22 31.29 28.30 15.29 29.31 31.33 40.26 25.27 20.34"
+            ]
+        };
+        const good = new Map(), lost = new Set(), hard = new Set();
+        const SYM = [
+            (r, c) =>[r, c],
+            (r, c) =>[c, 6 - r],
+            (r, c) =>[6 - r, 6 - c],
+            (r, c) =>[6 - c, r],
+            (r, c) =>[r, 6 - c],
+            (r, c) =>[6 - r, c],
+            (r, c) =>[c, r],
+            (r, c) =>[6 - c, 6 - r]
+        ].map(
+            f => Array.from({
+                length: 49
+            }, (_, i) => {
+                const[r, c] = f((i / 7) | 0, i % 7);
+                return r * 7 + c
+            })
+        );
+        const turn = (b, m) => {
+            const x = [];
+            for (let i = 0; i < 49; i++)
+                x[m[i]] = b[i];
+            return x.join('')
+        };
+        /* 八個旋轉／鏡像方向一起記下來 */
+        /* 算過的結果存在瀏覽器裡，重置或重新整理後也不用再算 */
+        const STORE = 'peg-known-v1', MAX = 5000;
+        let saved = [], loading = false, timer = 0;
+        const loaded = new Set();
+        function record(entry) {
+            if (loading)
+                return;
+            saved.push(entry);
+            if (saved.length > MAX)
+                saved.splice(0, saved.length - MAX);
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                try {
+                    localStorage.setItem(STORE, JSON.stringify(saved))
+                } catch (e) {}
+            }, 300);
+        }
+        function addGood(b, move) {
+            const own = good.get(b.join(''));
+            if (!own || !own.some(x => x.join() === move.join()))
+                record([b.join(''), move]);
+            for (const m of SYM) {
+                const k = turn(b, m),
+                mv = move.map(i => m[i]);
+                const list = good.get(k) || [];
+                if (!list.some(x => x.join() === mv.join()))
+                    list.push(mv);
+                good.set(k, list);
+            }
+        }
+        function addLost(b) {
+            if (!lost.has(b.join('')))
+                record([b.join('')]);
+            for (const m of SYM)
+                lost.add(turn(b, m))
+        }
+        function addPath(start, path) {
+            const b = start.slice();
+            for (const[f, o, t]of path) {
+                if (b[f] !== 1 || b[o] !== 1 || b[t] !== 0)
+                    return;
+                addGood(b, [f, o, t]);
+                b[f] = 0;
+                b[o] = 0;
+                b[t] = 1;
+            }
+        }
+        /* 第 k 步時的盤面 */
+        function at(k) {
+            const b = B.slice();
+            for (let i = ix - 1; i >= k; i--) {
+                const[f, o, t] = hist[i];
+                b[f] = 1;
+                b[o] = 1;
+                b[t] = 0;
+            }
+            return b
+        }
+        function loadRoutes() {
+            if (loaded.has(layout))
+                return;
+            loaded.add(layout);
+            loading = true;
+            for (const line of ROUTES[layout]) {
+                addPath(
+                    B.slice(),
+                    line.split(' ').map(x => {
+                        const[f, t] = x.split('.').map(Number);
+                        return [f, (f + t) / 2, t]
+                    })
+                );
+            }
+            loading = false;
+        }
+        function restore() {
+            let list = [];
+            try {
+                list = JSON.parse(localStorage.getItem(STORE)) || []
+            } catch (e) {}
+            loading = true;
+            for (const e of list) {
+                try {
+                    const b = e[0].split('').map(Number);
+                    if (e[1])
+                        addGood(b, e[1]);
+                    else
+                        addLost(b);
+                } catch (x) {}
+            }
+            loading = false;
+            saved = list;
+        }
+        /* 不用重新計算就能回答時，回傳 true */
+        function recall() {
+            const k = B.join(''),
+            list = good.get(k);
+            if (list) {
+                for (let i = 0; i < ix; i++)
+                    addGood(at(i), hist[i]);
+                info = {
+                    status: 'ok',
+                    path:[list[Math.random() * list.length | 0]]
+                };
+                return true;
+            }
+            if (lost.has(k)) {
+                for (let i = ix - 1; i >= 0; i--) {
+                    const x = at(i).join('');
+                    if (good.has(x)) {
+                        info = {
+                            status: 'none',
+                            back: ix - i
+                        };
+                        return true
+                    }
+                    if (!lost.has(x))
+                        return false;
+                }
+                return false;
+            }
+            if (hard.has(k)) {
+                info = {
+                    status: 'unknown'
+                };
+                return true
+            }
+            return false;
         }
         /* 背景計算，不讓畫面卡住 */
         const CAP = 12e6;
@@ -796,6 +996,7 @@
                     s = solverCore();
                     s.init(d.cells);
                 }
+                s.learn(d.known);
                 const r = s.solve(d.boards[0], d.cap);
                 postMessage({
                     job: d.job,
@@ -826,7 +1027,7 @@
                 }
             };
         }
-        function analyze() {
+        function analyze(force) {
             info = null;
             job++;
             if (busy && worker) {
@@ -836,6 +1037,10 @@
             busy = false;
             if (pegs() === 1)
                 return;
+            if (!force && recall()) {
+                show();
+                return
+            }
             const boards = [B.slice()],
             b = B.slice();
             for (let k = ix - 1; k >= 0; k--) {
@@ -849,7 +1054,8 @@
                 job,
                 boards,
                 cells: B.map((v, i) => v === 2 ? -1 : i).filter(i => i >= 0),
-                cap: CAP
+                cap: CAP,
+                known:[...good.keys()].filter(k => (k[8] === '2') === (layout === 'en'))
             };
             try {
                 if (!worker) {
@@ -879,6 +1085,7 @@
                             local = solverCore()
                         }
                         local.init(d.cells);
+                        local.learn(d.known);
                         result({
                             job: d.job,
                             r: local.solve(d.boards[0], 1e6)
@@ -892,6 +1099,21 @@
             if (d.job !== job)
                 return;
             busy = d.r.status === 'none' && d.back === undefined && ix > 0;
+            if (d.r.status === 'ok') {
+                addPath(B, d.r.path);
+                for (let i = 0; i < ix; i++)
+                    addGood(at(i), hist[i]);
+            } else
+                if (d.r.status === 'none') {
+                    addLost(B);
+                    if (d.back) {
+                        addLost(at(ix - d.back + 1));
+                        addGood(at(ix - d.back), hist[ix - d.back]);
+                        for (let i = 0; i < ix - d.back; i++)
+                            addGood(at(i), hist[i]);
+                    }
+                } else
+                    hard.add(B.join(''));
             info = {
                 ...d.r,
                 back: d.back
@@ -933,7 +1155,7 @@
             wantHint = true;
             if (info && !busy) {
                 if (info.status === 'unknown')
-                    analyze();
+                    analyze(true);
                 else {
                     show();
                     return
@@ -968,6 +1190,7 @@
             if (s.length === 2 && s[0])
                 setT(s[0], s[1])
         } catch (e) {}
+        restore();
         build();
     </script>
 </body>
